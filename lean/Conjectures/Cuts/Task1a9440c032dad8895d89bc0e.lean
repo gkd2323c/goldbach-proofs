@@ -1,4 +1,5 @@
 import Mathlib
+import Conjectures.Cuts.Task3b5d730214cde39610e5bf3f
 
 /-!
 # Cut `L-goldbach-cut-1a9440c032dad8895d89bc0e`
@@ -9,29 +10,39 @@ elsewhere, one needs a fixed `delta > 0` such that for all sufficiently large `k
 
     ((-2 / 3 : ℝ) + delta) * N  <=  sum over x in I N of (w x - 2) * (w (N - x) - 2).
 
-This file records the reduction of that sum to three separate estimates.
-
 ## Status of this file
 
-The helper lemmas below are complete and compile.  The final theorem still carries a
-placeholder, so this file is **not** in a state that may be sent to the research
-desk: the submission guard rejects any file containing that keyword.  The file is
-kept on the task branch as intermediate progress for the next session.
+Everything except one arithmetic input is proved here and compiles:
 
-The missing input is stated in the last section below.
+* the reflection `x ↦ N - x` on the odd window, and the equality of the two
+  one-sided prime-log masses;
+* the algebraic identity `T = A - S`, where `A` is the central prime-pair mass
+  and `S` the one-sided mass correction (see below);
+* the assembly theorem `assembly`, which turns a constant-level lower bound on
+  `A` into the frozen statement, with `delta = c - 1/8`.
+
+The final theorem still carries a placeholder, so this file is **not** in a state
+that may be sent to the research desk: the submission guard rejects any file
+containing that keyword.  The file is kept on the task branch as intermediate
+progress for the next session.
 
 ## The algebraic shape
 
 Write `A N = sum over x in I N of w x * w (N - x)` for the central prime-pair mass,
-`S N = sum over x in I N of w x` for the prime logarithmic mass inside the window,
-and `|I N|` for the window size.  Since the reflection `x ↦ N - x` is a bijection of
-`I N` onto itself,
+`S N = sum over x in I N of (2 * w x + 2 * w (N - x) - 4)` for the two one-sided
+prime-log masses minus the window-length correction, and `|I N|` for the window
+size.  Since the reflection `x ↦ N - x` is a bijection of `I N` onto itself, the
+two one-sided masses agree, so `S N = 4 * (one-sided mass) - 4 * |I N|`, and
 
-    sum over x in I N of (w x - 2) * (w (N - x) - 2) = A N - 4 * S N + 4 * |I N|.
+    sum over x in I N of (w x - 2) * (w (N - x) - 2) = A N - S N.
 
-The target therefore follows from three separate bounds: a lower bound on the
-prime-pair mass `A N`, an upper bound on the prime mass `S N`, and the exact size
-of the odd window.
+The verified module `Conjectures.Cuts.Task3b5d730214cde39610e5bf3f` supplies
+`S N <= (19/24) * N` (a prime-number-theorem level soft estimate, already proved
+on the site).  Hence the frozen statement is equivalent to
+
+    A N >= (1/8 + delta) * N,
+
+that is, to a constant-level lower bound on the central prime-pair mass.
 
 ## What is still missing
 
@@ -159,9 +170,91 @@ theorem pair_mass_nonneg (N : ℕ) : 0 ≤ ∑ x ∈ oddWindow N, w x * w (N - x
   classical
   exact Finset.sum_nonneg (fun x _ => mul_nonneg (w_nonneg x) (w_nonneg (N - x)))
 
+/-- The one-sided mass correction `S = ∑ (2 w x + 2 w (N - x) - 4)` is `4 W - 4 |I|`,
+where `W` is the one-sided prime-log mass.  This is the identity that pairs the
+decomposition above with the soft estimate `S ≤ (19/24) N` of
+`Conjectures.Cuts.Task3b5d730214cde39610e5bf3f`. -/
+theorem one_sided_correction (N : ℕ) (hN : Even N) :
+    (∑ x ∈ oddWindow N, (2 * w x + 2 * w (N - x) - 4)) =
+      4 * (∑ x ∈ oddWindow N, w x) - 4 * (oddWindow N).card := by
+  classical
+  have hstep : ∀ x : ℕ, (2 * w x + 2 * w (N - x) - 4) = 2 * w x + 2 * w (N - x) - 4 := by
+    intro x
+    ring
+  rw [Finset.sum_congr rfl (fun x _ => hstep x)]
+  simp only [Finset.sum_sub_distrib, Finset.sum_add_distrib]
+  rw [Finset.sum_const, nsmul_eq_mul, ← Finset.mul_sum, ← Finset.mul_sum]
+  rw [sum_w_reflection N hN]
+  ring
+
+/-- The centered sum is the pair mass minus the one-sided mass correction. -/
+theorem centered_sum_eq_pair_minus_correction (N : ℕ) (hN : Even N) :
+    (∑ x ∈ oddWindow N, (w x - 2) * (w (N - x) - 2)) =
+      (∑ x ∈ oddWindow N, w x * w (N - x)) -
+        (∑ x ∈ oddWindow N, (2 * w x + 2 * w (N - x) - 4)) := by
+  rw [centered_sum_decompose N hN, one_sided_correction N hN]
+  ring
+
 end Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_aux
 
 open Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_aux
+
+/-- **Assembly theorem.**  The frozen statement follows from one input: a
+constant-level lower bound on the logarithmic mass of the prime pairs in the
+central odd window.  Everything else — the one-sided soft estimate, the
+reflection, the window — is already proved, and the soft estimate is imported here
+from the verified module `Conjectures.Cuts.Task3b5d730214cde39610e5bf3f`.
+
+The hypothesis is exactly the open target `L-goldbach-dyadic-central-prime-mass`
+of the `odd-character-interference` track, in the `2 ^ k` form of this task:
+
+    exists c > 0, exists k0, forall k >= k0,
+      c * 2^k <= sum over p in (central odd window of 2^k) of w p * w (2^k - p)
+
+Under it the frozen statement holds with `delta = c - 1/8`, so the hypothesis is
+required with `c > 1/8`. -/
+theorem Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_aux.assembly
+    (c : ℝ) (hc : 1 / 8 < c) (k₀ : ℕ)
+    (hmass : ∀ k : ℕ, k₀ ≤ k →
+      c * (2 : ℝ) ^ k ≤ ∑ p ∈ oddWindow ((2 : ℕ) ^ k), w p * w ((2 : ℕ) ^ k - p)) :
+    ∃ (x2 : ℝ), (0 : ℝ) < x2 ∧ ∃ (x3 : ℕ), ∀ x4 ≥ x3,
+      ((-2 / 3 : ℝ) + x2) * (2 : ℝ) ^ x4 ≤
+        ∑ x8 ∈ oddWindow ((2 : ℕ) ^ x4),
+          (w x8 - 2) * (w ((2 : ℕ) ^ x4 - x8) - 2) := by
+  classical
+  obtain ⟨M, hsoft⟩ := Conjectures.Cuts.Task3b5d730214cde39610e5bf3f
+  refine ⟨c - 1 / 8, by linarith, max (max k₀ M) 1, ?_⟩
+  intro x4 hx4
+  have hx4M0 : max k₀ M ≤ x4 := le_trans (le_max_left (max k₀ M) 1) hx4
+  have hx4M : M ≤ x4 := le_trans (le_max_right k₀ M) hx4M0
+  have hx4k : k₀ ≤ x4 := le_trans (le_max_left k₀ M) hx4M0
+  have hx41 : (1 : ℕ) ≤ x4 := le_trans (le_max_right (max k₀ M) 1) hx4
+  set N : ℕ := 2 ^ x4 with hN
+  have hN_even : Even ((2 : ℕ) ^ x4) := by
+    obtain ⟨k, hk⟩ : ∃ k, (2 : ℕ) ^ x4 = k + k := ⟨2 ^ (x4 - 1), by
+      have hx4p : 1 ≤ x4 := hx41
+      have hsucc : (2 : ℕ) ^ x4 = 2 ^ (x4 - 1) * 2 := by
+        have h1 : (x4 - 1) + 1 = x4 := by omega
+        rw [← pow_succ, h1]
+      rw [hsucc]
+      ring⟩
+    exact ⟨k, hk⟩
+  -- the soft one-sided estimate, in the window's own notation
+  have hsoft' : (∑ x ∈ oddWindow ((2 : ℕ) ^ x4), (2 * w x + 2 * w ((2 : ℕ) ^ x4 - x) - 4))
+      ≤ (19 / 24 : ℝ) * (2 : ℝ) ^ x4 := by
+    have hh := hsoft x4 hx4M
+    simpa only [oddWindow, w] using hh
+  -- the pair mass, in the window's own notation
+  have hmass' : c * (2 : ℝ) ^ x4 ≤ ∑ p ∈ oddWindow ((2 : ℕ) ^ x4), w p * w ((2 : ℕ) ^ x4 - p) := by
+    have hh := hmass x4 hx4k
+    simpa only [oddWindow, w] using hh
+  -- assemble
+  have hsum : (∑ x ∈ oddWindow ((2 : ℕ) ^ x4), (w x - 2) * (w ((2 : ℕ) ^ x4 - x) - 2))
+      = (∑ x ∈ oddWindow ((2 : ℕ) ^ x4), w x * w ((2 : ℕ) ^ x4 - x))
+        - (∑ x ∈ oddWindow ((2 : ℕ) ^ x4), (2 * w x + 2 * w ((2 : ℕ) ^ x4 - x) - 4)) :=
+    centered_sum_eq_pair_minus_correction ((2 : ℕ) ^ x4) hN_even
+  rw [hsum]
+  linarith
 
 theorem Conjectures.Cuts.Task1a9440c032dad8895d89bc0e :
     (have x1 : ℕ → ℝ := fun (x1 : ℕ) => if Nat.Prime x1 then Real.log ↑x1 else (0 : ℝ); ∃ (x2 : ℝ),   (0 : ℝ) < x2 ∧     ∃ (x3 : ℕ),       ∀ x4 ≥ x3,         have x6 : ℕ := (2 : ℕ) ^ x4;         have x7 : Finset ℕ := {x7 ∈ Finset.range (x6 + (1 : ℕ)) | x6 ≤ (3 : ℕ) * x7 ∧ (3 : ℕ) * x7 ≤ (2 : ℕ) * x6 ∧ x7 % (2 : ℕ) = (1 : ℕ)};         ((-2 / 3 : ℝ) + x2) * ↑x6 ≤ ∑ x8 ∈ x7, (x1 x8 - (2 : ℝ)) * (x1 (x6 - x8) - (2 : ℝ))) := by
