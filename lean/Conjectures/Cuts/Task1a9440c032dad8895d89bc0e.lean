@@ -11,6 +11,15 @@ elsewhere, one needs a fixed `delta > 0` such that for all sufficiently large `k
 
 This file records the reduction of that sum to three separate estimates.
 
+## Status of this file
+
+The helper lemmas below are complete and compile.  The final theorem still carries a
+placeholder, so this file is **not** in a state that may be sent to the research
+desk: the submission guard rejects any file containing that keyword.  The file is
+kept on the task branch as intermediate progress for the next session.
+
+The missing input is stated in the last section below.
+
 ## The algebraic shape
 
 Write `A N = sum over x in I N of w x * w (N - x)` for the central prime-pair mass,
