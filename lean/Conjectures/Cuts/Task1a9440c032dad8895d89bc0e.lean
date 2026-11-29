@@ -238,7 +238,7 @@ theorem weight_geom_exact {N p : ℕ} (hN : 6 ≤ N) (hlo : N ≤ 3 * p) (hhi : 
   have hpnonneg : 0 ≤ Real.log (p : ℝ) := Real.log_nonneg (by
     have : (1 : ℕ) ≤ p := hp.one_le
     exact_mod_cast this)
-  simp only [w, if_pos hp, if_pos hq]
+  simp only [w, ite_eq_left hp, ite_eq_left hq]
   have hmul : Real.log ((N / 3 : ℕ) : ℝ) * Real.log ((N / 3 : ℕ) : ℝ)
       ≤ Real.log (p : ℝ) * Real.log ((N - p : ℕ) : ℝ) :=
     mul_le_mul hlogN hlogq hnonneg hpnonneg

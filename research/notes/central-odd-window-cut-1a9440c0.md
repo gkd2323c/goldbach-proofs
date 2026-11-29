@@ -92,26 +92,70 @@ import，只剩 child-1 未证。
 
 ### 本轮已完成的 Lean 侧工作
 
-`lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e.lean` 里：
+`lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e.lean` 里（分支上三个提交）：
 
 - 代数口径订正为 `T = A - S`（新增 `one_sided_correction`、`centered_sum_eq_pair_minus_correction`）；
 - `import Conjectures.Cuts.Task3b5d730214cde39610e5bf3f`，把已证的单边软估计 `S ≤ (19/24)·N` 接进来；
 - 新增组装定理 `Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_aux.assembly`：给定
   `∀ k ≥ k₀, c·2^k ≤ ∑_{p∈窗} w p·w (2^k - p)`，即得冻结结论，取 `δ = c - 1/8`。
   **所需常数是 `c > 1/8`。**
+- 新增精确权重几何 `weight_geom_exact`：`log p·log(N-p) ≥ log²(N/3)`，
+  强于已证的 `Taskad0851702797dad16ccbb0f5`（后者只给 `(log N)²/4`）；
+- 新增加强版桥接 `pair_mass_from_count`：计数前提
+  `c₁·N/log²N ≤ #{中央窗素数对}` ⟹ `A ≥ c₁·N·log²(N/3)/log²(N)`，
+  而已验证的 `Cut04bb08500e479ae733f19637` 只能给 `A ≥ (c₁/4)·N`。
+
+**公理依赖实测**：对五条辅助引理（`weight_geom_exact`、`pair_mass_from_count`、
+`assembly`、`one_sided_correction`、`centered_sum_eq_pair_minus_correction`）
+逐条 `#print axioms`，读数均为
+`[propext, Classical.choice, Quot.sound]`——正是 `tools/check-lean.mjs` 的白名单，
+且不含 `sorryAx`。整文件 `lake build` 退出码 0（18255 jobs，29 秒）。
 
 于是目标精确化为：**中央窗素数对对数质量的常数级下界，常数大于 `1/8`。**
 
-### 两条实测结论（对选路线有用）
+### 三条实测结论（对选路线有用）
 
-1. **桥接模块的权重几何偏松 4%。** `Cut04bb08500e479ae733f19637` 用 `log p·log(n-p) ≥ (log n)²/4`，
-   实测（`k = 20/22/24`）给出 `A/N ≥ 0.1205`，恰好压在阈值 `1/8 = 0.125` 下方；
-   换成精确权重 `log(N/3)²` 则 `A/N ≥ 0.415`。也就是说用精确权重可以把所需
-   `c₁` 从 `> 1/2` 放宽到 `> 1/4`，与上游 `dyadic-central-prime-mass` 的常数口径对齐。
+1. **桥接模块的粗权重让计数路线在数值上走不通。** `Cut04bb08500e479ae733f19637` 用
+   `log p·log(n-p) ≥ (log n)²/4`，实测（`k = 20/22/24`）给出 `A/N ≥ 0.1205`，
+   恰好压在阈值 `1/8 = 0.125` 下方；换成精确权重 `log(N/3)²` 则 `A/N ≥ 0.415`。
+   换算成计数常数：粗权重要求 `c₁ > 1/2`，而实测真值
+   `c₁ = pairs·log²(N)/N` 依次为 0.4890、0.4825、0.4819（`k = 20/22/24`）——**永远达不到**；
+   精确权重要求 `c₁ > 0.147`（`log²(N/3)/log²(N) ≈ 0.85…0.87`），余量 3.3 倍。
+   这是站内此前无人指出的事实：那条看似现成的路是死的。
 2. **「素数幂对」归约几乎没放宽难度。** `Cutf09c3910f27e7acb520f40b3` 把计数前提归约到
    「中央窗内素数幂对」计数，但因 `N = 2^k` 为偶数、`N-p` 为奇数，奇数素数幂绝大多数就是素数本身，
    实测素数幂对个数与素数对个数之比为 1.0004 / 1.0006 / 1.0036（`k = 20/22/16`）。
    该归约只多出 1–5 个对，不构成实质降低。
+3. **「同窗粗半素数上界」是缺口旁边的平行入口。** 题库 `L-goldbach-central-rough-chen-mass`
+   （轨道 `farey-inverse-sieve`）给 Chen 型计数 `1.98·C₀·D·N/log²N`，其 brief 明说
+   「若再把同窗粗半素数的上界压到 1.98 以下，两界相减即得真正的双素数表示」。
+   站内核对：**没有任何模块给出这个上界**。若它被证出，配合上面的精确权重几何，
+   可直接产出本任务所需的素数对下界。
+
+### 端到端连接：已尝试并回退
+
+把 `pair_mass_from_count` 与 `assembly` 接成一条「计数前提 ⟹ 冻结结论」的定理时，
+卡在 filter 谓词的合取投影上（四项合取左结合，`.2.1.1` 才到目标层），
+迭代约八轮未打通，判断该连接处没有新增数学（全是 set 形状体操），
+已从文件中回退，保留两条引理作并列交付。**下一轮若要接通，应直接复用
+`Cut04bb08500e479ae733f19637` 已验证模块的现成结构，而不是重写 filter 体操。**
+
+### 下一步：`S ≤ (2/3+ε)·N`
+
+已证的软界是 `S ≤ (19/24)·N ≈ 0.7917`，而实测 `S/N ≈ 0.664`——缝隙 `1/8` 恰好等于
+阈值本身，这就是为什么必须 `c > 1/8`。若能证
+
+```
+∀ ε > 0, ∃ K, ∀ k ≥ K:  S ≤ (2/3 + ε)·N
+```
+
+则开放目标 `∃ c > 0` 的**任意**常数都直接够用（取 `ε = c/2` 得 `δ = c/2`），
+本任务与那条开放线之间的常数匹配问题整个消失。
+
+可行性已核实：解析侧用 Mathlib 现成的 `Chebyshev.theta_eq_sum_Icc` 与
+`Chebyshev.tendsto_theta_div_atTop`（`θ(x)/x → 1`）即可；难点在**窗口奇数计数**
+`|I| ≥ N/6 − O(1)` 这个纯算术步骤——截断除法 `N/3` 与奇偶性需在 Lean 里对平。
+站内无此方向的开放题（frontier 快照 118 条开放候选中无对应条目），可作为独立贡献发布。
 
 ### 缺口的准确定位
 
@@ -125,7 +169,11 @@ import，只剩 child-1 未证。
 这正是 child-1 的对数质量版本。`research/ROADMAP.md` 在该轨道上写明现状为「二幂子族还缺
 非实特征及**逐个中心窗的正质量**」，即本轨道自己标注的未攻克解析目标。
 `lean/Conjectures/Goldbach/DyadicCentralPrimeMass.lean` 尚未建立（纯目标声明）。
-台账 446 条 desk 分配中，与本任务同链的只有本任务自身，**该缺口无人办理**。
+台账 446 条 desk 分配里，`L-goldbach-dyadic-central-prime-mass` 有**独立的 `working`
+租约**（他人办理），不是本任务的 lease；本任务的 lease 是 `1a9440c0` 自身。
+
+另一处核对：`L-goldbach-central-rough-chen-mass`（轨道 `farey-inverse-sieve`）也有独立
+`working` 租约，其 brief 指向的「同窗粗半素数上界」站内同样无人提供。
 
 结论：本任务不是「证明没写完」，而是**上游一个真正的开放目标**。本仓库已有的
 `FareyInitialSieveLower` / `CentralSieveUpper` / `DyadicCellShortPrimeFloor` /
@@ -140,5 +188,10 @@ import，只剩 child-1 未证。
 - 本地 Lean `v4.36.0`（commit `611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9`）与 Mathlib
   `fc4f59e5` 依赖已就绪，`.lake` 缓存约 6.9 GB；实测编译
   `Conjectures/Cuts/Cut8c9adfb40dff769b5de92d28.lean` 退出码 0、耗时约 27 秒。
+- `Conjectures` 库首次全量构建 18257 个 job，退出码 0；此后单文件 `lake env lean`
+  检查约 20–30 秒。**跨模块 import 必须先 `lake build +<模块>`**，直接
+  `lake env lean <文件>` 会报 `unknown module prefix 'Conjectures'`。
 - 任务 lease 在手上（`goldbach.py status` 报 `state=working`、handle `gkd2323c`、零 strike），
   分支 `goldbach/L-goldbach-cut-1a9440c032dad8895d89bc0e/469d55aa` 已建。
+  分支基线已 rebase 到 `origin/main`（`ce0fde88`），相对它只多两个文件：
+  任务 Lean 文件与本笔记。
