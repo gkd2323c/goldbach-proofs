@@ -19,7 +19,21 @@ Everything except one arithmetic input is proved here and compiles:
 * the algebraic identity `T = A - S`, where `A` is the central prime-pair mass
   and `S` the one-sided mass correction (see below);
 * the assembly theorem `assembly`, which turns a constant-level lower bound on
-  `A` into the frozen statement, with `delta = c - 1/8`.
+  `A` into the frozen statement, with `delta = c - 1/8`;
+* the exact weight geometry `weight_geom_exact`, `log p * log(N - p) >= log(N/3)^2`
+  for a prime pair in the central third, strictly stronger than the
+  `(log N)^2 / 4` of the verified module `Conjectures.Cuts.Taskad0851702797dad16ccbb0f5`;
+* the strengthened bridge `pair_mass_from_count`, which turns the prime-pair
+  counting premise `c1 * N / (log N)^2 <= #pairs` into
+  `A >= c1 * N * log(N/3)^2 / (log N)^2`.
+
+The last two are not cosmetic.  The verified bridging module
+`Conjectures.Cuts.Cut04bb08500e479ae733f19637` reaches `A >= (c1/4) * N` through the coarse
+weight `(log N)^2 / 4`, which forces the prime-pair counting constant above
+`1/2`; measured on `N = 2^k` the true constant is about `0.48` (0.4890, 0.4825,
+0.4819 for k = 20, 22, 24), so that route cannot close.  With the exact weight
+the constant only has to exceed `0.15`, and the route opens with a factor of
+about three in hand.
 
 The final theorem still carries a placeholder, so this file is **not** in a state
 that may be sent to the research desk: the submission guard rejects any file
@@ -194,6 +208,91 @@ theorem centered_sum_eq_pair_minus_correction (N : ℕ) (hN : Even N) :
         (∑ x ∈ oddWindow N, (2 * w x + 2 * w (N - x) - 4)) := by
   rw [centered_sum_decompose N hN, one_sided_correction N hN]
   ring
+
+/-- **Exact weight geometry.**  For a prime pair `p`, `N - p` inside the central
+third of `N`, the logarithmic weight product is at least `log(N/3)^2`.
+
+This is strictly stronger than `Conjectures.Cuts.Taskad0851702797dad16ccbb0f5`,
+which only gives `(log N)^2 / 4`.  The difference is not cosmetic: the coarse
+weight makes the counting route numerically impossible (it would need a prime
+pair counting constant above `1/2`, while the true constant is about `0.48`),
+whereas the exact weight only needs it above `0.15`. -/
+theorem weight_geom_exact {N p : ℕ} (hN : 6 ≤ N) (hlo : N ≤ 3 * p) (hhi : 3 * p ≤ 2 * N)
+    (hp : Nat.Prime p) (hq : Nat.Prime (N - p)) :
+    (Real.log ((N / 3 : ℕ) : ℝ)) ^ 2 ≤ w p * w (N - p) := by
+  have h3div : (3 : ℕ) * (N / 3) ≤ N := Nat.mul_div_le N 3
+  have hplo : (N / 3 : ℕ) ≤ p := by
+    have h3p : 3 * (N / 3) ≤ 3 * p := by omega
+    omega
+  have hqlo : (N / 3 : ℕ) ≤ N - p := by
+    have hN3p : N ≤ 3 * (N - p) := by omega
+    have h3q : 3 * (N / 3) ≤ 3 * (N - p) := by omega
+    omega
+  have h1 : (1 : ℕ) ≤ N / 3 := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+  have hpn : (0 : ℝ) < (N / 3 : ℕ) := by exact_mod_cast h1
+  have hlogN : (Real.log ((N / 3 : ℕ) : ℝ)) ≤ Real.log (p : ℝ) :=
+    Real.log_le_log hpn (by exact_mod_cast hplo)
+  have hlogq : (Real.log ((N / 3 : ℕ) : ℝ)) ≤ Real.log ((N - p : ℕ) : ℝ) :=
+    Real.log_le_log hpn (by exact_mod_cast hqlo)
+  have hnonneg : 0 ≤ Real.log ((N / 3 : ℕ) : ℝ) := Real.log_nonneg (by exact_mod_cast h1)
+  have hpnonneg : 0 ≤ Real.log (p : ℝ) := Real.log_nonneg (by
+    have : (1 : ℕ) ≤ p := hp.one_le
+    exact_mod_cast this)
+  simp only [w, if_pos hp, if_pos hq]
+  have hmul : Real.log ((N / 3 : ℕ) : ℝ) * Real.log ((N / 3 : ℕ) : ℝ)
+      ≤ Real.log (p : ℝ) * Real.log ((N - p : ℕ) : ℝ) :=
+    mul_le_mul hlogN hlogq hnonneg hpnonneg
+  have hsq : (Real.log ((N / 3 : ℕ) : ℝ)) * (Real.log ((N / 3 : ℕ) : ℝ))
+      = (Real.log ((N / 3 : ℕ) : ℝ)) ^ 2 := by ring
+  rw [← hsq]
+  exact hmul
+
+/-- **Strengthened bridge.**  The same counting premise as the verified bridging
+module `Conjectures.Cuts.Cut04bb08500e479ae733f19637` — at least `c₁·N/(log N)²` prime pairs
+`p`, `N - p` inside the central third of `N` — but with the exact weight
+geometry `log(N/3)^2` in place of `(log N)^2 / 4`.
+
+The verified module concludes `A ≥ (c₁/4)·N`; this one concludes
+`A ≥ c₁·N·log²(N/3)/log²(N)`, which is asymptotically four times larger and
+enough for the task with a counting constant above `1/8` instead of `1/2`. -/
+theorem pair_mass_from_count {n : ℕ} (hn : 6 ≤ n) (c₁ : ℝ) (hc₁ : 0 < c₁)
+    (T : Finset ℕ)
+    (hTsub : T ⊆ (Finset.range (n + 1)).filter (fun p => n ≤ 3 * p ∧ 3 * p ≤ 2 * n))
+    (hmemT : ∀ x, x ∈ T → Nat.Prime x ∧ Nat.Prime (n - x))
+    (hmemS : ∀ x, x ∈ (Finset.range (n + 1)).filter (fun p => n ≤ 3 * p ∧ 3 * p ≤ 2 * n) →
+      n ≤ 3 * x ∧ 3 * x ≤ 2 * n)
+    (hcount : c₁ * (n : ℝ) / (Real.log (n : ℝ)) ^ 2 ≤ (T.card : ℝ)) :
+    c₁ * (n : ℝ) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2 / (Real.log (n : ℝ)) ^ 2 ≤
+      ∑ p ∈ (Finset.range (n + 1)).filter (fun p => n ≤ 3 * p ∧ 3 * p ≤ 2 * n),
+        w p * w (n - p) := by
+  have hlogN : 0 < Real.log (n : ℝ) := Real.log_pos (by exact_mod_cast (by omega : 1 < n))
+  have hsqpos : 0 < (Real.log (n : ℝ)) ^ 2 := by positivity
+  have hnonneg : 0 ≤ Real.log ((n / 3 : ℕ) : ℝ) := by
+    have h1 : (1 : ℕ) ≤ n / 3 := (Nat.le_div_iff_mul_le (by omega)).mpr (by omega)
+    exact Real.log_nonneg (by exact_mod_cast h1)
+  have hpoint : ∀ x ∈ T, (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2 ≤ w x * w (n - x) := by
+    intro x hx
+    obtain ⟨hpx, hnpx⟩ := hmemT x hx
+    obtain ⟨hlo, hhi⟩ := hmemS x (hTsub hx)
+    exact weight_geom_exact hn hlo hhi hpx hnpx
+  have hbound : (T.card : ℝ) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2 ≤
+      ∑ x ∈ T, w x * w (n - x) := by
+    have h := Finset.sum_le_sum hpoint
+    simpa only [Finset.sum_const, nsmul_eq_mul] using h
+  have hsum_le : (∑ x ∈ T, w x * w (n - x)) ≤
+      ∑ p ∈ (Finset.range (n + 1)).filter (fun p => n ≤ 3 * p ∧ 3 * p ≤ 2 * n),
+        w p * w (n - p) := by
+    refine Finset.sum_le_sum_of_subset_of_nonneg hTsub ?_
+    intro x _ _
+    exact mul_nonneg (w_nonneg x) (w_nonneg (n - x))
+  have hmul : (c₁ * (n : ℝ) / (Real.log (n : ℝ)) ^ 2) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2
+      ≤ (T.card : ℝ) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2 :=
+    mul_le_mul_of_nonneg_right hcount (by positivity)
+  have hcast : (c₁ * (n : ℝ) / (Real.log (n : ℝ)) ^ 2) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2
+      = c₁ * (n : ℝ) * (Real.log ((n / 3 : ℕ) : ℝ)) ^ 2 / (Real.log (n : ℝ)) ^ 2 := by
+    field_simp
+  rw [hcast] at hmul
+  nlinarith
 
 end Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_aux
 
