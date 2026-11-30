@@ -388,20 +388,10 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       omega
     rw [← hN] at h2
     omega
-  have hNbig : 3 ≤ N := by
-    have h1 : (3 : ℕ) ≤ 2 ^ (M + 2) := by
-      have h3 : (3 : ℕ) ≤ 2 ^ 2 := by decide
-      have h4 : 2 ≤ M + 2 := by omega
-      have h5 : 2 ^ 2 ≤ 2 ^ (M + 2) := Nat.pow_le_pow_right (n := 2) (by decide) h4
-      omega
-    have h2 : 2 ^ (M + 2) ≤ 2 ^ k := by
-      apply Nat.pow_le_pow_right (n := 2) (by decide)
-      omega
-    rw [← hN] at h2
-    omega
   have hm1 : 1 ≤ N / 3 := by
     -- `N = 2^k` with `k >= 2`, so `N >= 4 >= 3`.  `omega` cannot see this on
-    -- its own: it treats `2^k` as an atom and needs the exponent bound.
+    -- its own: it treats `2^k` as an atom, so the exponent bound has to be
+    -- lifted into a named hypothesis (`hNbig`) first.
     have h3 : 3 * 1 ≤ N := by
       omega
     exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h3

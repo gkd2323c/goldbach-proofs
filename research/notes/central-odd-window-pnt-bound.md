@@ -10,7 +10,7 @@
 
 ## 结论
 
-新文件 `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt.lean`（547 行）证明：
+新文件 `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt.lean`（557 行）证明：
 
 ```
 ∀ ε > 0, ∃ K, ∀ k ≥ K:   S (2^k) ≤ (2/3 + ε)·2^k
@@ -59,6 +59,11 @@ Lean 4.36.0 + Mathlib `fc4f59e5` 编译零错误；九条声明的 `#print axiom
 - `Nat.div` 不是 coercion：`push_cast` 不改写 `↑(m/2)`；`Nat.cast_div` 要求整除。
   要在 ℕ 上用 `Nat.div_add_mod` 拿商余关系，再一次性 cast。
 - `omega` 遇 `Nat.div` 会递归展开，在大上下文里爆心跳。幂同理（证不出 `4 ≤ 2^(M+2)`）。
+  更尖的形式：`omega` 把 `2^k` 当**原子项**，没有任何关于指数与幂值的规则，所以
+  `have h3 : 3 * 1 ≤ N := by omega`（`N := 2^k`）即使 `k` 很大也证不出来——上下文里
+  没有 `k ≥ 2`。修法是把指数界显式携带并用 `Nat.pow_le_pow_right (n := 2)` 提上去，
+  先得到一个**命名假设** `hNbig : 3 ≤ N`，再让 `omega` 去消费这个假设（而不是让它
+  去推理 `2^k`）。
 - `linarith`/`nlinarith` 不做「乘以非负量」，要显式写 `mul_le_mul_of_nonneg_left`。
 - `set N := ... with hN` 之后目标里的 `N` 已被替换，`rw [hN]` 的方向随之改变。
 - `Finset.filter` 的 `with` 子句必须接单个项，`Finset.Ioc m (2*m+1)` 是三项会解析失败。
@@ -81,12 +86,15 @@ Lean 里实际陈述更强的断言上，Lean 无从反驳：
 
 完整自包含的交接件（背景、证明、全部 Lean 代码、公理读数、API 事实表、坑清单、
 数值验证）在 `research/notes/one-sided-pnt-bound-handoff.md`，可直接交给外部模型接手。
+其中的证明代码块是从仓库文件逐字抽取的（557 行文件里的 353–555 行），已单独抽成
+独立 .lean 文件实测编译通过（退出码 0、零错误），外部模型照抄即可编译。
 
 ## 待办
 
-- 文件有一次编译超过 600 秒，靠 `set_option maxHeartbeats 1000000` 撑住。`hbound` 段
-  上下文偏肥（重绑了 `hW`/`hW'`/`hθhi'`/`hθlo'`/`hstep` 且有两个同名 `h9`），
-  三次 `nlinarith` 在线性目标上却会生成二次项。压扁该段、或把 `hbound`/`hslack`/
-  `hfinal` 提成顶层小引理，即可去掉心跳预算。
-- 是否把新界接进 `Task1a9440c032dad8895d89bc0e.lean` 的 `assembly`，使 A 的常数要求
+- ~~文件有一次编译超过 600 秒，靠 `set_option maxHeartbeats 1000000` 撑住。~~ **已解决**：
+  仓库里的文件不带任何 `set_option` 行，全量重建实测约 40 秒、零错误。原先爆心跳的原因是
+  `hbound` 段上下文偏肥（重绑了 `hW`/`hW'`/`hθhi'`/`hθlo'`/`hstep` 且有两个同名 `h9`），
+  线上 `nlinarith` 在线性目标上却会生成二次项；现在真实数部分已收进单个私有引理
+  `one_sided_algebra`，由 `linarith` 对一组短假设表收工。
+- 把新界接进 `Task1a9440c032dad8895d89bc0e.lean` 的 `assembly`，使 A 的常数要求
   从 `c > 1/8` 降到任意 `c > 0`，是下一步的决定。

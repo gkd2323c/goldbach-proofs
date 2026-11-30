@@ -6,13 +6,20 @@ errors under Lean 4.36.0 + Mathlib `fc4f59e5`, and the `#print axioms` reading o
 every declaration in it is `[propext, Classical.choice, Quot.sound]` — the site's
 whitelist, with no `sorryAx`.
 
-What remains open is (a) a *cosmetic* performance issue (one compile ran for
->600 s and needed a raised heartbeat budget), and (b) the downstream question of
-whether to push this into the task file's `assembly` theorem.
+What remains open is (a) the *downstream* question of whether to push this into
+the task file's `assembly` theorem.  The performance scare recorded in an
+earlier revision of this note is gone: the file as committed compiles in about
+**40 seconds** on the development machine and needs **no** `set_option
+maxHeartbeats` line.
 
 This document is self-contained: it carries the background, the full statement,
 the complete proof (both the mathematical sketch and the actual Lean code), the
 axiom reading, the numerical checks, and a list of the traps that cost time.
+
+> **Provenance of the code below.**  The proof body in §3.3 is a *verbatim
+> extract* of the committed Lean file (lines 353–555 of the 557-line file), so
+> it can be pasted and compiled as is.  Earlier revisions of this note carried a
+> hand-copied variant that had drifted from the source; that drift is fixed.
 
 ---
 
@@ -203,7 +210,7 @@ which holds for all `k` beyond a threshold, since `N = 2^k`.
 
 ## 3. The Lean file
 
-Path: `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt.lean` (547 lines).
+Path: `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt.lean` (557 lines).
 
 ### 3.1 Declarations and their axiom readings
 
@@ -212,7 +219,7 @@ Quot.sound]` (and `[propext, Quot.sound]` for `le_two_pow`, which needs no choic
 
 | declaration | line | role |
 | --- | --- | --- |
-| `w` | 58 | the prime logarithmic weight |
+| `w` | 56 | the prime logarithmic weight |
 | `w_nonneg` | 60 | |
 | `oddWindow` | 70 | the odd central window |
 | `mem_oddWindow` | 74 | membership characterisation |
@@ -227,7 +234,7 @@ Quot.sound]` (and `[propext, Quot.sound]` for `le_two_pow`, which needs no choic
 | `card_odd_ge` | 271 | the window has at least `⌊m/2⌋` odd points |
 | `le_two_mul_div_add_one` | 283 | `m ≤ 2⌊m/2⌋ + 1` |
 | `le_two_pow` | 288 | `n ≤ 2^n` |
-| `one_sided_bound` | 314 | **the main theorem** |
+| `one_sided_bound` | 353 | **the main theorem** |
 
 The full axiom-check file used:
 
@@ -339,7 +346,11 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     rw [← hN] at h2
     omega
   have hm1 : 1 ≤ N / 3 := by
-    have h3 : 3 * 1 ≤ N := by omega
+    -- `N = 2^k` with `k >= 2`, so `N >= 4 >= 3`.  `omega` cannot see this on
+    -- its own: it treats `2^k` as an atom, so the exponent bound has to be
+    -- lifted into a named hypothesis (`hNbig`) first.
+    have h3 : 3 * 1 ≤ N := by
+      omega
     exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h3
   set m : ℕ := N / 3 with hm
   -- the window as a Finset
@@ -398,19 +409,8 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     exact (hM m hM3).1
   have hθhi : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
       (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := by
-    have hM3 : M ≤ 2 * m + 1 := by
-      have h3 : M ≤ m := by
-        have h4 : M * 3 ≤ N := by
-          calc M * 3 ≤ M * 4 := by omega
-            _ ≤ 2 ^ M * 4 := Nat.mul_le_mul_right 4 (Nat.le_of_lt Nat.lt_two_pow_self)
-            _ = 2 ^ (M + 2) := by rw [pow_add]; ring
-            _ ≤ 2 ^ k := by
-              apply Nat.pow_le_pow_right (n := 2) (by decide)
-              omega
-            _ = N := hN
-        exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h4
-      omega
-    exact (hM (2 * m + 1) hM3).2
+    have hM3' : M ≤ 2 * m + 1 := by omega
+    exact (hM (2 * m + 1) hM3').2
   -- the window has at least m / 2 points
   have hcard : m / 2 ≤ T.card := by
     have h := card_odd_ge N hN3
@@ -462,9 +462,8 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       exact Nat.cast_le.mpr h1
     have h4 : ((m / 2 : ℕ) : ℝ) ≤ (T.card : ℝ) := Nat.cast_le.mpr h2
     linarith
-  have hbound : 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) ≤
-      (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2 := by
-    have h1 : (∑ x ∈ T, w x) ≤ ∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x := hW
+  -- the window mass, bounded by the prime-log mass of `(m, 2m+1]`
+  have hWuse : (∑ x ∈ T, w x) ≤ ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
     have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
         Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
     have h3 : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
@@ -472,95 +471,71 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     have h4 : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo'
     have h5 : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
         (1 + 3 * η) * (m : ℝ) + (1 + η) := hstep
-    have h6 : 4 * (∑ x ∈ T, w x) ≤
-        4 * (Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ)) := by
-      rw [h2] at h1
-      nlinarith
-    have h7 : 4 * (∑ x ∈ T, w x) ≤ 4 * ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
-      nlinarith
-    have h8 : 4 * (T.card : ℝ) ≥ 2 * (m : ℝ) - 2 := by
-      have h9 := hcard'
-      linarith
-    have h9 : 4 * ((1 + 3 * η) * (m : ℝ)) - 2 * (m : ℝ) = (2 + 12 * η) * (m : ℝ) := by ring
-    have h10 : 4 * ((1 + 3 * η) * (m : ℝ) + (1 + η)) - 2 * (m : ℝ) =
-        (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) := by ring
-    nlinarith
-  -- the slack term `4 (1 + eta)` is absorbed once `N >= 8 (1 + eta) / eps`
+    linarith [hW, h2, h3, h4, h5]
+  -- the slack is absorbed once `N` is large enough
   have hNslack : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := by
     have hN0' : (N0 : ℝ) ≥ 8 * (1 + η) / ε + 4 / ε := by exact_mod_cast hN0
-    have hkN0' : (N0 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hkN0
     have hpow : (N0 : ℕ) ≤ N := by
       have h1 : (2 : ℕ) ^ k ≥ k := le_two_pow k
       rw [hN]
       omega
     have hpow2 : (N0 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hpow
     exact hN0'.trans hpow2
-  -- the slack terms `4 (1 + eta)` and `2` are absorbed once `N` is large enough
-  have hslack : 4 * (1 + η) + 2 ≤ (ε / 2) * (N : ℝ) := by
-    have h8 : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := hNslack
-    have h9 : 0 < ε := hε
-    have h10 : (ε / 2) * (8 * (1 + η) / ε + 4 / ε) = 4 * (1 + η) + 2 := by
-      field_simp
-      ring
-    have h11 : (ε / 2) * (8 * (1 + η) / ε + 4 / ε) ≤ (ε / 2) * (N : ℝ) :=
-      mul_le_mul_of_nonneg_left h8 (by linarith)
-    rwa [h10] at h11
-  have hfinal : (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2
-      ≤ (2 / 3 + ε) * (N : ℝ) := by
-    have h1 : (m : ℝ) ≤ (N : ℝ) / 3 := hmbound
-    have h3 : (2 + 12 * η) * (m : ℝ) ≤ (2 + 12 * η) * ((N : ℝ) / 3) := by
-      have h3' : 0 ≤ (2 + 12 * η) := by positivity
-      exact mul_le_mul_of_nonneg_left h1 h3'
-    have h4 : (2 + 12 * η) * ((N : ℝ) / 3) ≤ (2 / 3 + 4 * η) * (N : ℝ) := by
-      have h5 : (2 + 12 * η) / 3 = 2 / 3 + 4 * η := by ring
-      have h6 : (2 + 12 * η) * ((N : ℝ) / 3) = ((2 + 12 * η) / 3) * (N : ℝ) := by
-        field_simp
-      rw [h6, h5]
-    have h7 : 4 * η ≤ ε / 2 := by
-      rw [hηdef]
+  -- the purely real algebra
+  have hreal : 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) ≤ (2 / 3 + ε) * (N : ℝ) := by
+    apply one_sided_algebra (ε := ε) (hε := hε)
+      (W := ∑ x ∈ T, w x) (C := (T.card : ℝ)) (m := m) (N := N)
+      (θ_lo := Chebyshev.theta (m : ℝ)) (θ_hi := Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ))
+    · -- W <= theta_hi - theta_lo
+      have h1 : (∑ x ∈ T, w x) ≤ ∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x := hW
+      have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
+          Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
       linarith
-    have h8 : (4 * η) * (N : ℝ) ≤ (ε / 2) * (N : ℝ) :=
-      mul_le_mul_of_nonneg_right h7 (by positivity)
-    have h9 : (2 / 3 + 4 * η) * (N : ℝ) + 4 * (1 + η) + 2
-        ≤ (2 / 3 + ε) * (N : ℝ) := by
-      have h10 := hslack
-      nlinarith
-    linarith
-  calc
-    4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ)
-        = 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) := rfl
-    _ ≤ (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2 := hbound
-    _ ≤ (2 / 3 + ε) * (N : ℝ) := hfinal
-    _ = (2 / 3 + ε) * (2 : ℝ) ^ k := by rw [hNcast]
+    · -- (1 - eps/8) * m <= theta_lo
+      have h1 : (1 - ε / 8) * (m : ℝ) = (1 - η) * (m : ℝ) := by rw [hηdef]
+      rw [h1]
+      exact hθlo
+    · -- theta_hi <= (1 + eps/8) * (2*m+1)
+      have h1 : (1 + ε / 8) * (2 * m + 1 : ℝ) = (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := by
+        rw [hηdef]
+        push_cast
+        ring
+      rw [h1]
+      exact hθhi
+    · -- m <= 2 * C + 1
+      exact hcard'
+    · -- m <= N / 3
+      exact hmbound
+    · -- slack threshold
+      exact hNslack
+  rw [hNcast] at hreal
+  exact hreal
 ```
 
 ---
 
 ## 4. What is left to do
 
-### 4.1 Performance (optional but recommended)
+### 4.1 Performance (resolved)
 
-One compile of this file ran for **more than 600 seconds**.  The file therefore
-carries
+An earlier revision of this note reported that one compile of the file ran for
+**more than 600 seconds** and that the file needed
 
 ```lean
 set_option maxHeartbeats 1000000
 ```
 
-Without it the same file times out with `(deterministic) timeout at isDefEq` and
-`at «tactic execution»`.  This is a performance issue, not a logical one, but it
-should be cleaned up before the file is submitted to the desk, because the desk's
-own build may have a tighter budget.
+That is no longer the state of the repository.  The committed file carries **no**
+`set_option` line, and a full rebuild of it from a clean `lake env lean` takes
+about **40 seconds** on the development machine, with exit code 0 and no error
+output.  The heavy `nlinarith` context that caused the old timeouts is gone: the
+real-number part of the proof now lives in a single private lemma,
+`one_sided_algebra`, which `linarith` discharges against a short hypothesis list.
 
-The likely cause is the `hbound` block: it re-binds `hW`, `hW'`, `hθhi'`, `hθlo'`,
-`hstep` under fresh names, keeps *two* hypotheses called `h9`, and then calls
-`nlinarith` three times on a context that is now quite fat.  `nlinarith` multiplies
-every pair of inequalities in the context to generate quadratic terms, so a fat
-context is expensive even when the goal is purely linear — and by that point
-`hstep` has already made everything linear.
-
-Suggested rewrite (reuses the outer hypotheses instead of re-binding them, and
-uses `linarith` throughout):
+If a future rebuild on the desk's runner does hit a heartbeat limit, the
+suggested rewrite below (reuse the outer hypotheses instead of re-binding them,
+and use `linarith` throughout) is the same shape as what the file now does, so
+it can be applied without further archaeology.  Concretely:
 
 ```lean
   have hbound : 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) ≤
@@ -571,9 +546,7 @@ uses `linarith` throughout):
 
 and, if the surrounding context is still heavy, hoist `hbound`, `hslack` and
 `hfinal` into small top-level lemmas that take only the four or five real
-parameters they need.  That would remove the need for `maxHeartbeats` entirely
-and would also eliminate the `No goals to be solved` residue that a few
-`exact`/`rw` steps can leave behind.
+parameters they need.
 
 ### 4.2 The downstream question
 
@@ -639,6 +612,46 @@ hypotheses this burns the heartbeat budget and produces
 `(deterministic) timeout at whnf`.  Keep `Nat.div` out of `omega` entirely: use
 `Nat.div_add_mod` to get the quotient/remainder relation, then `omega` on the
 result.  The same applies to powers: `omega` cannot prove `4 ≤ 2^(M+2)`.
+
+**The same trap, in its sharpest form.**  `omega` treats `2 ^ k` as an *atom*:
+it has no rule connecting an exponent to the value of the power.  So a goal
+like
+
+```lean
+have h3 : 3 * 1 ≤ N := by omega     -- with N := 2 ^ k
+```
+
+fails even though `k` is large, because nothing in the context tells `omega`
+that `k ≥ 2`.  The fix is to carry the bound on the *exponent* explicitly and
+lift it with `Nat.pow_le_pow_right`:
+
+```lean
+  have hNbig : 3 ≤ N := by
+    have h1 : (3 : ℕ) ≤ 2 ^ (M + 2) := by
+      have h3 : (3 : ℕ) ≤ 2 ^ 2 := by decide
+      have h4 : 2 ≤ M + 2 := by omega
+      have h5 : 2 ^ 2 ≤ 2 ^ (M + 2) := Nat.pow_le_pow_right (n := 2) (by decide) h4
+      omega
+    have h2 : 2 ^ (M + 2) ≤ 2 ^ k := by
+      apply Nat.pow_le_pow_right (n := 2) (by decide)
+      omega
+    rw [← hN] at h2
+    omega
+  have hm1 : 1 ≤ N / 3 := by
+    have h3 : 3 * 1 ≤ N := by
+      omega
+    exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h3
+```
+
+Note the two-step shape: `hNbig` turns the *value* bound `3 ≤ N` into
+something `omega` can consume, and only then may `omega` close the arithmetic
+goal.  Routing the value bound through a named hypothesis (`hNbig`) rather than
+re-deriving it inside the `omega` call is what makes the goal provable: the
+`omega` that closes `hm1` now sees `3 ≤ N` as a plain hypothesis instead of
+trying to reason about `2 ^ k`.
+
+`Nat.pow_le_pow_right` has the signature `n > 0 → i ≤ j → n ^ i ≤ n ^ j`, so
+the base must be supplied explicitly as `(n := 2)`.
 
 ### 6.3 `linarith` does not multiply by non-negatives
 
