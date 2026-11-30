@@ -46,8 +46,6 @@ import it without importing the cut's own placeholder theorem.
 open Finset Filter
 open scoped BigOperators Classical Topology
 
-set_option maxHeartbeats 1000000
-
 namespace Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt_aux
 
 open Conjectures.Cuts.Task3b5d730214cde39610e5bf3f_aux
@@ -296,6 +294,47 @@ theorem le_two_pow (n : ℕ) : n ≤ 2 ^ n := by
     rw [h1]
     omega
 
+/-! ## The purely real algebra of the bound
+
+The combinatorial and analytic content of the main theorem is confined to the
+lemmas above; what remains is an inequality between real numbers.  Isolating it
+in its own lemma keeps `linarith` away from `Finset.filter` and `Nat.div`, which
+is what made the elaboration of the original proof slow: every comparison of
+atomic terms had to unfold those definitions. -/
+
+/-- The real-number algebra behind `one_sided_bound`.
+
+`W` is the prime-log mass of the window, `C` its cardinality, `m` the integer
+third of `N`, and `θ_lo`, `θ_hi` the two Chebyshev endpoints. -/
+private lemma one_sided_algebra {ε W C m N θ_lo θ_hi : ℝ}
+    (hε : 0 < ε)
+    (hW : W ≤ θ_hi - θ_lo)
+    (hθlo : (1 - ε / 8) * m ≤ θ_lo)
+    (hθhi : θ_hi ≤ (1 + ε / 8) * (2 * m + 1))
+    (hcard : m ≤ 2 * C + 1)
+    (hmN : m ≤ N / 3)
+    (hNslack : 8 * (1 + ε / 8) / ε + 4 / ε ≤ N) :
+    4 * W - 4 * C ≤ (2 / 3 + ε) * N := by
+  have hident :
+      4 * ((1 + ε / 8) * (2 * m + 1) - (1 - ε / 8) * m) - (2 * m - 2) =
+        (2 + 12 * (ε / 8)) * m + 4 * (1 + ε / 8) + 2 := by ring
+  have hstep : 4 * W - 4 * C ≤ (2 + 12 * (ε / 8)) * m + 4 * (1 + ε / 8) + 2 := by
+    linarith
+  have hmain : (2 + 12 * (ε / 8)) * m ≤ (2 / 3 + ε / 2) * N := by
+    have h1 : (2 + 12 * (ε / 8)) * m ≤ (2 + 12 * (ε / 8)) * (N / 3) :=
+      mul_le_mul_of_nonneg_left hmN (by positivity)
+    have h2 : (2 + 12 * (ε / 8)) * (N / 3) = (2 / 3 + ε / 2) * N := by ring
+    linarith
+  have hslack : 4 * (1 + ε / 8) + 2 ≤ (ε / 2) * N := by
+    have h1 : (ε / 2) * (8 * (1 + ε / 8) / ε + 4 / ε) ≤ (ε / 2) * N :=
+      mul_le_mul_of_nonneg_left hNslack (by positivity)
+    have h2 : (ε / 2) * (8 * (1 + ε / 8) / ε + 4 / ε) = 4 * (1 + ε / 8) + 2 := by
+      field_simp
+      ring
+    linarith
+  have hsum : (2 / 3 + ε / 2) * N + (ε / 2) * N = (2 / 3 + ε) * N := by ring
+  linarith
+
 /-! ## The one-sided bound at prime-number-theorem precision -/
 
 /-- **The one-sided correction on the odd central window, at PNT precision.**
@@ -349,8 +388,22 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       omega
     rw [← hN] at h2
     omega
+  have hNbig : 3 ≤ N := by
+    have h1 : (3 : ℕ) ≤ 2 ^ (M + 2) := by
+      have h3 : (3 : ℕ) ≤ 2 ^ 2 := by decide
+      have h4 : 2 ≤ M + 2 := by omega
+      have h5 : 2 ^ 2 ≤ 2 ^ (M + 2) := Nat.pow_le_pow_right (n := 2) (by decide) h4
+      omega
+    have h2 : 2 ^ (M + 2) ≤ 2 ^ k := by
+      apply Nat.pow_le_pow_right (n := 2) (by decide)
+      omega
+    rw [← hN] at h2
+    omega
   have hm1 : 1 ≤ N / 3 := by
-    have h3 : 3 * 1 ≤ N := by omega
+    -- `N = 2^k` with `k >= 2`, so `N >= 4 >= 3`.  `omega` cannot see this on
+    -- its own: it treats `2^k` as an atom and needs the exponent bound.
+    have h3 : 3 * 1 ≤ N := by
+      omega
     exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h3
   set m : ℕ := N / 3 with hm
   -- the window as a Finset
@@ -409,19 +462,8 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     exact (hM m hM3).1
   have hθhi : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
       (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := by
-    have hM3 : M ≤ 2 * m + 1 := by
-      have h3 : M ≤ m := by
-        have h4 : M * 3 ≤ N := by
-          calc M * 3 ≤ M * 4 := by omega
-            _ ≤ 2 ^ M * 4 := Nat.mul_le_mul_right 4 (Nat.le_of_lt Nat.lt_two_pow_self)
-            _ = 2 ^ (M + 2) := by rw [pow_add]; ring
-            _ ≤ 2 ^ k := by
-              apply Nat.pow_le_pow_right (n := 2) (by decide)
-              omega
-            _ = N := hN
-        exact (Nat.le_div_iff_mul_le (by norm_num)).mpr h4
-      omega
-    exact (hM (2 * m + 1) hM3).2
+    have hM3' : M ≤ 2 * m + 1 := by omega
+    exact (hM (2 * m + 1) hM3').2
   -- the window has at least m / 2 points
   have hcard : m / 2 ≤ T.card := by
     have h := card_odd_ge N hN3
@@ -473,9 +515,8 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       exact Nat.cast_le.mpr h1
     have h4 : ((m / 2 : ℕ) : ℝ) ≤ (T.card : ℝ) := Nat.cast_le.mpr h2
     linarith
-  have hbound : 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) ≤
-      (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2 := by
-    have h1 : (∑ x ∈ T, w x) ≤ ∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x := hW
+  -- the window mass, bounded by the prime-log mass of `(m, 2m+1]`
+  have hWuse : (∑ x ∈ T, w x) ≤ ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
     have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
         Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
     have h3 : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
@@ -483,65 +524,44 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     have h4 : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo'
     have h5 : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
         (1 + 3 * η) * (m : ℝ) + (1 + η) := hstep
-    have h6 : 4 * (∑ x ∈ T, w x) ≤
-        4 * (Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ)) := by
-      rw [h2] at h1
-      nlinarith
-    have h7 : 4 * (∑ x ∈ T, w x) ≤ 4 * ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
-      nlinarith
-    have h8 : 4 * (T.card : ℝ) ≥ 2 * (m : ℝ) - 2 := by
-      have h9 := hcard'
-      linarith
-    have h9 : 4 * ((1 + 3 * η) * (m : ℝ)) - 2 * (m : ℝ) = (2 + 12 * η) * (m : ℝ) := by ring
-    have h10 : 4 * ((1 + 3 * η) * (m : ℝ) + (1 + η)) - 2 * (m : ℝ) =
-        (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) := by ring
-    nlinarith
-  -- the slack term `4 (1 + eta)` is absorbed once `N >= 8 (1 + eta) / eps`
+    linarith [hW, h2, h3, h4, h5]
+  -- the slack is absorbed once `N` is large enough
   have hNslack : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := by
     have hN0' : (N0 : ℝ) ≥ 8 * (1 + η) / ε + 4 / ε := by exact_mod_cast hN0
-    have hkN0' : (N0 : ℝ) ≤ (k : ℝ) := by exact_mod_cast hkN0
     have hpow : (N0 : ℕ) ≤ N := by
       have h1 : (2 : ℕ) ^ k ≥ k := le_two_pow k
       rw [hN]
       omega
     have hpow2 : (N0 : ℝ) ≤ (N : ℝ) := by exact_mod_cast hpow
     exact hN0'.trans hpow2
-  -- the slack terms `4 (1 + eta)` and `2` are absorbed once `N` is large enough
-  have hslack : 4 * (1 + η) + 2 ≤ (ε / 2) * (N : ℝ) := by
-    have h8 : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := hNslack
-    have h9 : 0 < ε := hε
-    have h10 : (ε / 2) * (8 * (1 + η) / ε + 4 / ε) = 4 * (1 + η) + 2 := by
-      field_simp
-      ring
-    have h11 : (ε / 2) * (8 * (1 + η) / ε + 4 / ε) ≤ (ε / 2) * (N : ℝ) :=
-      mul_le_mul_of_nonneg_left h8 (by linarith)
-    rwa [h10] at h11
-  have hfinal : (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2
-      ≤ (2 / 3 + ε) * (N : ℝ) := by
-    have h1 : (m : ℝ) ≤ (N : ℝ) / 3 := hmbound
-    have h3 : (2 + 12 * η) * (m : ℝ) ≤ (2 + 12 * η) * ((N : ℝ) / 3) := by
-      have h3' : 0 ≤ (2 + 12 * η) := by positivity
-      exact mul_le_mul_of_nonneg_left h1 h3'
-    have h4 : (2 + 12 * η) * ((N : ℝ) / 3) ≤ (2 / 3 + 4 * η) * (N : ℝ) := by
-      have h5 : (2 + 12 * η) / 3 = 2 / 3 + 4 * η := by ring
-      have h6 : (2 + 12 * η) * ((N : ℝ) / 3) = ((2 + 12 * η) / 3) * (N : ℝ) := by
-        field_simp
-      rw [h6, h5]
-    have h7 : 4 * η ≤ ε / 2 := by
-      rw [hηdef]
+  -- the purely real algebra
+  have hreal : 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) ≤ (2 / 3 + ε) * (N : ℝ) := by
+    apply one_sided_algebra (ε := ε) (hε := hε)
+      (W := ∑ x ∈ T, w x) (C := (T.card : ℝ)) (m := m) (N := N)
+      (θ_lo := Chebyshev.theta (m : ℝ)) (θ_hi := Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ))
+    · -- W <= theta_hi - theta_lo
+      have h1 : (∑ x ∈ T, w x) ≤ ∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x := hW
+      have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
+          Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
       linarith
-    have h8 : (4 * η) * (N : ℝ) ≤ (ε / 2) * (N : ℝ) :=
-      mul_le_mul_of_nonneg_right h7 (by positivity)
-    have h9 : (2 / 3 + 4 * η) * (N : ℝ) + 4 * (1 + η) + 2
-        ≤ (2 / 3 + ε) * (N : ℝ) := by
-      have h10 := hslack
-      nlinarith
-    linarith
-  calc
-    4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ)
-        = 4 * (∑ x ∈ T, w x) - 4 * (T.card : ℝ) := rfl
-    _ ≤ (2 + 12 * η) * (m : ℝ) + 4 * (1 + η) + 2 := hbound
-    _ ≤ (2 / 3 + ε) * (N : ℝ) := hfinal
-    _ = (2 / 3 + ε) * (2 : ℝ) ^ k := by rw [hNcast]
+    · -- (1 - eps/8) * m <= theta_lo
+      have h1 : (1 - ε / 8) * (m : ℝ) = (1 - η) * (m : ℝ) := by rw [hηdef]
+      rw [h1]
+      exact hθlo
+    · -- theta_hi <= (1 + eps/8) * (2*m+1)
+      have h1 : (1 + ε / 8) * (2 * m + 1 : ℝ) = (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := by
+        rw [hηdef]
+        push_cast
+        ring
+      rw [h1]
+      exact hθhi
+    · -- m <= 2 * C + 1
+      exact hcard'
+    · -- m <= N / 3
+      exact hmbound
+    · -- slack threshold
+      exact hNslack
+  rw [hNcast] at hreal
+  exact hreal
 
 end Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt_aux
