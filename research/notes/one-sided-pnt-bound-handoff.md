@@ -6,8 +6,14 @@ errors under Lean 4.36.0 + Mathlib `fc4f59e5`, and the `#print axioms` reading o
 every declaration in it is `[propext, Classical.choice, Quot.sound]` — the site's
 whitelist, with no `sorryAx`.
 
-What remains open is (a) the *downstream* question of whether to push this into
-the task file's `assembly` theorem.  The performance scare recorded in an
+What remained open at the time of writing was (a) the *downstream* question of
+whether to push this into the task file's `assembly` theorem.  **That has since
+been done**, in a separate module: `Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt2`
+proves that the even-inclusive window carries the same prime-pair mass as the
+odd window, and that a prime-pair mass `A >= c N` with an *arbitrary* `c > 0`
+already implies the frozen statement, with `delta = c / 2`.  See §10 below.
+
+The performance scare recorded in an
 earlier revision of this note is gone: the file as committed compiles in about
 **40 seconds** on the development machine and needs **no** `set_option
 maxHeartbeats` line.
@@ -17,9 +23,10 @@ the complete proof (both the mathematical sketch and the actual Lean code), the
 axiom reading, the numerical checks, and a list of the traps that cost time.
 
 > **Provenance of the code below.**  The proof body in §3.3 is a *verbatim
-> extract* of the committed Lean file (lines 353–555 of the 557-line file), so
+> extract* of the committed Lean file (lines 353–535 of the 538-line file), so
 > it can be pasted and compiled as is.  Earlier revisions of this note carried a
 > hand-copied variant that had drifted from the source; that drift is fixed.
+> The extract was re-synced after a dead-code removal (see §10.2).
 
 ---
 
@@ -222,18 +229,19 @@ Quot.sound]` (and `[propext, Quot.sound]` for `le_two_pow`, which needs no choic
 | `w` | 56 | the prime logarithmic weight |
 | `w_nonneg` | 60 | |
 | `oddWindow` | 70 | the odd central window |
-| `mem_oddWindow` | 74 | membership characterisation |
-| `odd_sub_of_even` | 88 | |
-| `mem_oddWindow_iff` | 92 | the reflection maps the window onto itself |
-| `sum_w_reflection` | 121 | the two one-sided masses agree |
-| `one_sided_correction` | 149 | `S = 4W − 4|I|` |
-| `pnt_bounds_nat` | 172 | PNT, two-sided, on naturals |
-| `theta_eq_sum_w` | 208 | `θ m = ∑_{x ∈ Icc 0 m} w x` |
-| `theta_diff_Icc` | 234 | `θ(2m+1) − θ(m) = ∑_{x ∈ Icc (m+1) (2m+1)} w x` |
-| `mem_window_Ioc` | 261 | the window lies in `(m, 2m+1]` |
-| `card_odd_ge` | 271 | the window has at least `⌊m/2⌋` odd points |
-| `le_two_mul_div_add_one` | 283 | `m ≤ 2⌊m/2⌋ + 1` |
-| `le_two_pow` | 288 | `n ≤ 2^n` |
+| `mem_oddWindow` | 72 | membership characterisation |
+| `odd_sub_of_even` | 86 | |
+| `mem_oddWindow_iff` | 90 | the reflection maps the window onto itself |
+| `sum_w_reflection` | 119 | the two one-sided masses agree |
+| `one_sided_correction` | 147 | `S = 4W − 4|I|` |
+| `pnt_bounds_nat` | 170 | PNT, two-sided, on naturals |
+| `theta_eq_sum_w` | 206 | `θ m = ∑_{x ∈ Icc 0 m} w x` |
+| `theta_diff_Icc` | 232 | `θ(2m+1) − θ(m) = ∑_{x ∈ Icc (m+1) (2m+1)} w x` |
+| `mem_window_Ioc` | 259 | the window lies in `(m, 2m+1]` |
+| `card_odd_ge` | 269 | the window has at least `⌊m/2⌋` odd points |
+| `le_two_mul_div_add_one` | 281 | `m ≤ 2⌊m/2⌋ + 1` |
+| `le_two_pow` | 286 | `n ≤ 2^n` |
+| `one_sided_algebra` | 309 | private: the real-number part of the bound |
 | `one_sided_bound` | 353 | **the main theorem** |
 
 The full axiom-check file used:
@@ -440,15 +448,6 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
   have hW' : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
       Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) :=
     (theta_diff_Icc m).symm
-  have hθlo' : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo
-  have hθhi' : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
-      (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := hθhi
-  have hstep : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
-      (1 + 3 * η) * (m : ℝ) + (1 + η) := by
-    have h1 : ((2 * m + 1 : ℕ) : ℝ) = 2 * (m : ℝ) + 1 := by
-      exact_mod_cast congrArg (fun n : ℕ => (n : ℝ)) (by omega)
-    rw [h1]
-    ring
   -- The window carries at least `m / 2` odd points, so `4 |T| >= 2 m - 2`,
   -- i.e. `m <= 2 |T| + 1`.
   have hcard' : (m : ℝ) ≤ 2 * (T.card : ℝ) + 1 := by
@@ -462,16 +461,6 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       exact Nat.cast_le.mpr h1
     have h4 : ((m / 2 : ℕ) : ℝ) ≤ (T.card : ℝ) := Nat.cast_le.mpr h2
     linarith
-  -- the window mass, bounded by the prime-log mass of `(m, 2m+1]`
-  have hWuse : (∑ x ∈ T, w x) ≤ ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
-    have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
-        Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
-    have h3 : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
-        (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := hθhi'
-    have h4 : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo'
-    have h5 : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
-        (1 + 3 * η) * (m : ℝ) + (1 + η) := hstep
-    linarith [hW, h2, h3, h4, h5]
   -- the slack is absorbed once `N` is large enough
   have hNslack : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := by
     have hN0' : (N0 : ℝ) ≥ 8 * (1 + η) / ε + 4 / ε := by exact_mod_cast hN0
@@ -509,7 +498,6 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
     · -- slack threshold
       exact hNslack
   rw [hNcast] at hreal
-  exact hreal
 ```
 
 ---
@@ -548,14 +536,17 @@ and, if the surrounding context is still heavy, hoist `hbound`, `hslack` and
 `hfinal` into small top-level lemmas that take only the four or five real
 parameters they need.
 
-### 4.2 The downstream question
+### 4.2 The downstream question (resolved)
 
 The task file `Task1a9440c032dad8895d89bc0e.lean` has an `assembly` theorem that
 currently consumes a prime-pair lower bound with the constant matched against
 `1/8`.  With the new bound, that constant requirement can be dropped (§1.3).
-Whether to do this is a separate decision: the task file's final theorem still
-carries a placeholder, so the file as a whole is not in a submittable state
-either way.
+
+**This has been carried out**, in a separate module rather than by editing the
+task file: `Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt2` (see §10).  The
+task file's final theorem still carries a placeholder, so the file as a whole is
+not in a submittable state either way; the new module is self-contained and
+compiles on its own.
 
 ### 4.3 For scale
 
@@ -784,9 +775,11 @@ statements you give it — it cannot check the reasoning you did off to the side
 | path | role |
 | --- | --- |
 | `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt.lean` | the new bound (this document's subject) |
+| `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt2.lean` | the window bridge and the new assembly theorem (§10) |
 | `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e.lean` | the task file; its `assembly` theorem would consume the new bound |
 | `lean/Conjectures/Cuts/Task3b5d730214cde39610e5bf3f.lean` | verified module: the old soft bound and the window lemmas |
 | `research/notes/central-odd-window-cut-1a9440c0.md` | project notes, incl. the constant-matching analysis |
+| `research/notes/even-window-assembly-pnt.md` | the new result in the project's own notes |
 
 Compile check (from the `lean/` directory):
 
@@ -800,3 +793,87 @@ For the axiom check, the module must be built first:
 lake build +Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt
 lake env lean AxiomCheck.lean
 ```
+
+---
+
+## 10. The downstream module: window bridge and new assembly
+
+### 10.1 What it proves
+
+Path: `lean/Conjectures/Cuts/Task1a9440c032dad8895d89bc0e_pnt2.lean`.
+It imports the module of §3 and adds five declarations.
+
+| declaration | statement |
+| --- | --- |
+| `centralWindow` | the even-inclusive central window `{x ∈ range (N+1) \| N ≤ 3*x ∧ 3*x ≤ 2*N}` |
+| `even_window_not_prime` | `N ≥ 7` and `x` in that window and `Even x` ⟹ `¬ Nat.Prime x` |
+| `even_central_pair_zero` | under the same hypotheses, `w x * w (N - x) = 0` |
+| `central_mass_eq_odd_mass` | for `N ≥ 7`, the two windows carry the same prime-pair mass |
+| `centered_sum_eq_pair_minus_correction` | `T N = A N − S N`, pointwise |
+| `assembly_pnt` | **the new assembly theorem** |
+
+The main theorem, in full:
+
+```lean
+theorem assembly_pnt {c : ℝ} (hc : 0 < c) {k₀ : ℕ}
+    (hmass : ∀ k : ℕ, k₀ ≤ k →
+      c * (2 : ℝ) ^ k ≤
+        ∑ p ∈ centralWindow ((2 : ℕ) ^ k), w p * w ((2 : ℕ) ^ k - p)) :
+    ∃ (x2 : ℝ), (0 : ℝ) < x2 ∧ ∃ (x3 : ℕ), ∀ x4 ≥ x3,
+      ((-2 / 3 : ℝ) + x2) * (2 : ℝ) ^ x4 ≤
+        ∑ x8 ∈ oddWindow ((2 : ℕ) ^ x4),
+          (w x8 - 2) * (w ((2 : ℕ) ^ x4 - x8) - 2)
+```
+
+with `x2 = c / 2`.  Read it against the task file's `assembly`, whose hypothesis
+is the same but with `c > 1/8` and whose mass bound is stated on the *odd*
+window.  The new theorem needs **no lower bound on `c` at all**, and its mass
+bound is stated on the even-inclusive window — the shape of the open target
+`L-goldbach-dyadic-central-prime-mass`.
+
+The constants: with `ε = c/2` the one-sided bound gives `S ≤ (2/3 + c/2)·N`, and
+`A ≥ c·N`, so `T = A − S ≥ (c/2 − 2/3)·N = (−2/3 + c/2)·N`, exactly the target.
+
+### 10.2 The window lemma, and a trap worth recording
+
+The bridge rests on one geometric observation: **if `x = 2` lies in the central
+window of `N`, then `N ≤ 3·2 = 6`.**  So for `N ≥ 7` no even element of the
+window is prime at all, every even summand vanishes, and the two windows carry
+the same mass.
+
+An earlier draft argued instead that an even prime `x = 2` forces `N − x` to be
+an even number above `2`, hence not prime.  **That reasoning assumes `N` is
+even, which it need not be.**  The counterexample is `N = 5`: `x = 2` is in the
+window, `N − x = 3` is prime, and the summand is `log 2 · log 3 ≠ 0`.  The
+threshold `7` is what excludes `N = 5` (`N = 6` is harmless: `N − 2 = 4` is not
+prime).  The fix was to stop reasoning about `N − x` at all and prove only that
+the window contains no even prime; then `w x = 0` suffices.
+
+Two Lean-specific traps cost time in this module:
+
+* **`.filter` precedence.**  `centralWindow N.filter p` parses as
+  `centralWindow (N.filter p)` and reports `Invalid field 'filter'`.  It must be
+  written `(centralWindow N).filter p`.
+* **`linarith` does not normalise products.**  The assembly step involves
+  `c·2^x4`, `(2/3 + c/2)·2^x4` and `(c/4)·2^x4` — three different atoms to
+  `linarith`, which cannot relate them.  Choosing `δ = c/2` makes the target
+  *equal* to the derived bound and removes the problem; the earlier `δ = c/4`
+  needed the extra hypothesis `0 ≤ c·2^x4` fed in by hand.
+
+### 10.3 Checks
+
+* `lake build +Conjectures.Cuts.Task1a9440c032dad8895d89bc0e_pnt2` — exit code 0,
+  about 22 seconds; full library build 18257 jobs, exit code 0.
+* `#print axioms` on all five declarations:
+  `[propext, Classical.choice, Quot.sound]` — the site whitelist, no `sorryAx`.
+
+### 10.4 What is still open
+
+The counting premise itself is untouched: it is the site gap
+`L-goldbach-dyadic-central-prime-mass`, ledger reading `proved = False`, desk
+assignment `working` held by another agent.  It asks for `Ω(2^k / log²(2^k))`
+prime pairs in the central window of *each* large dyadic target.
+
+Once that gap is proved, the frozen statement of
+`L-goldbach-cut-1a9440c032dad8895d89bc0e` follows immediately from
+`assembly_pnt`, and no constant matching is needed.

@@ -483,15 +483,6 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
   have hW' : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
       Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) :=
     (theta_diff_Icc m).symm
-  have hθlo' : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo
-  have hθhi' : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
-      (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := hθhi
-  have hstep : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
-      (1 + 3 * η) * (m : ℝ) + (1 + η) := by
-    have h1 : ((2 * m + 1 : ℕ) : ℝ) = 2 * (m : ℝ) + 1 := by
-      exact_mod_cast congrArg (fun n : ℕ => (n : ℝ)) (by omega)
-    rw [h1]
-    ring
   -- The window carries at least `m / 2` odd points, so `4 |T| >= 2 m - 2`,
   -- i.e. `m <= 2 |T| + 1`.
   have hcard' : (m : ℝ) ≤ 2 * (T.card : ℝ) + 1 := by
@@ -505,16 +496,6 @@ theorem one_sided_bound (ε : ℝ) (hε : 0 < ε) :
       exact Nat.cast_le.mpr h1
     have h4 : ((m / 2 : ℕ) : ℝ) ≤ (T.card : ℝ) := Nat.cast_le.mpr h2
     linarith
-  -- the window mass, bounded by the prime-log mass of `(m, 2m+1]`
-  have hWuse : (∑ x ∈ T, w x) ≤ ((1 + 3 * η) * (m : ℝ) + (1 + η)) := by
-    have h2 : (∑ x ∈ Finset.Icc (m + 1) (2 * m + 1), w x) =
-        Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) - Chebyshev.theta (m : ℝ) := hW'
-    have h3 : Chebyshev.theta ((2 * m + 1 : ℕ) : ℝ) ≤
-        (1 + η) * ((2 * m + 1 : ℕ) : ℝ) := hθhi'
-    have h4 : (1 - η) * (m : ℝ) ≤ Chebyshev.theta (m : ℝ) := hθlo'
-    have h5 : (1 + η) * ((2 * m + 1 : ℕ) : ℝ) - (1 - η) * (m : ℝ) =
-        (1 + 3 * η) * (m : ℝ) + (1 + η) := hstep
-    linarith [hW, h2, h3, h4, h5]
   -- the slack is absorbed once `N` is large enough
   have hNslack : (8 * (1 + η) / ε + 4 / ε : ℝ) ≤ (N : ℝ) := by
     have hN0' : (N0 : ℝ) ≥ 8 * (1 + η) / ε + 4 / ε := by exact_mod_cast hN0
