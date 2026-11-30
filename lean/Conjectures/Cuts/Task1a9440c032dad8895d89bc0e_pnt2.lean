@@ -26,7 +26,7 @@ At prime-number-theorem precision the shortcoming disappears.  With
     T N = A N - S N >= (c - 2/3 - eps) N,
 
 and `T N >= (-2/3 + delta) N` follows as soon as `c >= eps + delta`.  Choosing
-`eps = c / 2` and `delta = c / 4` leaves `c >= 3c/4`, which holds for every
+`eps = c / 2` and `delta = c / 2` leaves `c >= c`, which holds for every
 `c > 0`.  So the prime-pair mass is needed with an *arbitrary* positive
 constant, and the constant-matching problem between the one-sided estimate and
 the frozen statement is gone.
@@ -45,6 +45,12 @@ window of `N` only when `N <= 3 * 2 = 6`.  So for `N >= 7` no even element of
 the window is prime at all, and every even summand `w x * w (N - x)` vanishes.
 This is the only place where the geometry of the window is used; everything
 else in this file is algebra.
+
+The threshold `7` is the smallest one for which *that* statement holds: `x = 2`
+is prime and lies in the window for every `N` in `{3, 4, 5, 6}`.  The equality
+of the two masses itself fails only for `N = 4` and `N = 5`, where `2` and
+`N - 2` are both prime; `N = 6` already satisfies it.  The threshold used here
+is the one the window lemma needs, so it is the same number in both places.
 -/
 
 open Finset
@@ -163,7 +169,7 @@ theorem assembly_pnt {c : ℝ} (hc : 0 < c) {k₀ : ℕ}
     have h2 : (2 : ℕ) ^ 3 ≤ (2 : ℕ) ^ x4 := by
       exact Nat.pow_le_pow_right (n := 2) (by decide) hx43
     omega
-  -- the one-sided estimate, in the notation of the frozen statement
+  -- the one-sided estimate, spelled as in the frozen statement
   have hsoft : (∑ x ∈ oddWindow ((2 : ℕ) ^ x4),
         (2 * w x + 2 * w ((2 : ℕ) ^ x4 - x) - 4)) ≤
         (2 / 3 + c / 2) * (2 : ℝ) ^ x4 := by

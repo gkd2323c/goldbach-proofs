@@ -299,8 +299,8 @@ theorem le_two_pow (n : ℕ) : n ≤ 2 ^ n := by
 The combinatorial and analytic content of the main theorem is confined to the
 lemmas above; what remains is an inequality between real numbers.  Isolating it
 in its own lemma keeps `linarith` away from `Finset.filter` and `Nat.div`, which
-is what made the elaboration of the original proof slow: every comparison of
-atomic terms had to unfold those definitions. -/
+is what made the original proof slow: every comparison of atomic terms had to
+unfold those definitions. -/
 
 /-- The real-number algebra behind `one_sided_bound`.
 
